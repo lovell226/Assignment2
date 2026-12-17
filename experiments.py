@@ -12,10 +12,6 @@ from schemes import (
 )
 
 
-# --------------------------------------------------
-# 1. Numerical setup
-# --------------------------------------------------
-
 def setup(g, H, L, nx, cg, endTime):
     """
     Sets up the spatial and temporal discretisation for a simulation
@@ -106,10 +102,6 @@ def get_initial_conditions(x, L, dx, scheme, mode="pulse"):
 
     return h0, u0
 
-
-# --------------------------------------------------
-# 3. Run a single numerical scheme
-# --------------------------------------------------
 
 def run_scheme(scheme, h0, u0, g, H, dx, dt, nt, alpha=0.5, repeats=1, batches=1):
     """
