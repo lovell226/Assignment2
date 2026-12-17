@@ -114,7 +114,26 @@ def crank_nicolson_matrix(nx, g, H, dx, dt, alpha):
 
 
 def colocated_step(h, u, g, H, dx, dt):
+    """
+    Advances the linearised 1D shallow-water equations by one time step
+    using an explicit scheme on a co-located grid.
 
+    Height and velocity are defined at the same grid points.
+    Centred spatial differences are used, with height updated first
+    and the new height used to update velocity.
+
+    Parameters:
+        h (1darray): Height perturbation at the current time step.
+        u (1darray): Velocity at the current time step.
+        g (float): Gravitational acceleration.
+        H (float): Mean fluid depth.
+        dx (float): Spatial grid spacing.
+        dt (float): Time step size.
+
+    Returns:
+        h_new (1darray): Updated height perturbation.
+        u_new (1darray): Updated velocity.
+    """
     h_new = h - H*dt/(2*dx) * (
         np.roll(u, -1) - np.roll(u, 1)
     )
@@ -127,7 +146,26 @@ def colocated_step(h, u, g, H, dx, dt):
 
 
 def staggered_step(h, u, g, H, dx, dt):
+    """
+    Advances the linearised 1D shallow-water equations by one time step
+    using an explicit scheme on a staggered C-grid.
 
+    Height and velocity are defined at points separated by half a grid
+    spacing. Height is updated first, followed by velocity using the
+    updated height.
+
+    Parameters:
+        h (1darray): Height perturbation at the current time step.
+        u (1darray): Velocity at the current time step.
+        g (float): Gravitational acceleration.
+        H (float): Mean fluid depth.
+        dx (float): Spatial grid spacing.
+        dt (float): Time step size.
+
+    Returns:
+        h_new (1darray): Updated height perturbation.
+        u_new (1darray): Updated velocity.
+    """
     # Update height
     h_new = h - H*dt/dx * (
         u - np.roll(u, 1)
@@ -142,7 +180,27 @@ def staggered_step(h, u, g, H, dx, dt):
 
 
 def run_simulation(step_function, h0, u0, nt, **kwargs):
+    """
+    Runs a numerical simulation of the linearised 1D shallow-water
+    equations for a specified number of time steps.
 
+    The chosen numerical scheme is applied repeatedly to update
+    height and velocity. Copies of the initial conditions are used
+    so that the original arrays remain unchanged.
+
+    Parameters:
+        step_function (function): Numerical scheme used to advance
+                                  the solution by one time step.
+        h0 (1darray): Initial height perturbation.
+        u0 (1darray): Initial velocity.
+        nt (int): Number of time steps.
+        **kwargs: Additional parameters required by the chosen
+                  numerical scheme.
+
+    Returns:
+        h (1darray): Height perturbation after nt time steps.
+        u (1darray): Velocity after nt time steps.
+    """
     h = h0.copy()
     u = u0.copy()
 
