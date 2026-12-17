@@ -1,17 +1,29 @@
-# Numerical schemes for solving the advection equation
 # Authors: Becks Lovell <r.lovell@pgr.reading.ac.uk>
 
 import numpy as np
-import numpy.linalg as la
-import matplotlib.pyplot as plt
 import scipy as scipy
-from scipy.linalg import lu_factor, lu_solve
+from scipy.linalg import lu_solve
 
 
 
 #Initialconditions
 def initial_conditions(x, L, dx, staggered=False):
+    """
+    Defines the initial conditions using a smooth cosine profile.
+    If staggered=True, u is evaluated at points shifted by half a grid spacing.
+    Otherwise, h and u are evaluated at the same grid points.
 
+    Parameters:
+        x (1darray): Array of grid positions.
+        L (float): Length of the periodic domain.
+        dx (float): Spatial grid spacing.
+        staggered (bool): Whether to use a staggered grid.
+
+    Returns:
+        h (1darray): Initial height perturbation at the h grid points.
+        u (1darray): Initial velocity at the u grid points.
+    """
+    # to define the cosine profile for the middle third of domain
     def profile(x):
         return np.where(
             (x >= L/3) & (x <= 2*L/3),
@@ -22,20 +34,41 @@ def initial_conditions(x, L, dx, staggered=False):
     h = profile(x)
 
     if staggered:
-        xu = (x + dx/2) % L
+         # shift by half a grid spacing with periodic wrapping for staggered
+        xu = (x + dx/2) % L 
     else:
+        # use same grid spaceing as h
         xu = x
 
     u = profile(xu)
 
     return h, u
 
-#belive it is the same up to here
-#now need to change the matrix
 
 def crank_nicolson_step(h, u, g, H, dx, dt, alpha, M):
+    """
+    Evolves the linearised 1D shallow-water equations by one time step
+    using an off-centred Crank-Nicolson scheme.
 
-    # Explicit part of velocity
+    Height is updated using an implicit matrix solve followed by back 
+    substitution for velocity.
+
+    Parameters:
+        h (1darray): Height perturbation at the current time step.
+        u (1darray): Velocity at the current time step.
+        g (float): Gravitational acceleration.
+        H (float): Mean fluid depth.
+        dx (float): Spatial grid spacing.
+        dt (float): Time step size.
+        alpha (float): Off-centring parameter (0.5 for standard
+                       Crank-Nicolson, >0.5 for off-centred).
+        M (tuple): LU factorisation of the matrix used in the
+                   implicit height update.
+
+    Returns:
+        h_new and u_new (1darray's): Updated height perturbation and velocity.
+    """
+    # explicit part of velocity
     up = u - (1-alpha)*dt*g/dx * (
         np.roll(h, -1) - h
     )
@@ -46,10 +79,9 @@ def crank_nicolson_step(h, u, g, H, dx, dt, alpha, M):
         + alpha*(up - np.roll(up, 1))
     )
 
-    # Update height
     h_new = lu_solve(M, hp)
 
-    # Back substitution to update velocity
+    # use back substitution to update velocity
     u_new = up - alpha*dt*g/dx * (
         np.roll(h_new, -1) - h_new
     )
@@ -57,14 +89,24 @@ def crank_nicolson_step(h, u, g, H, dx, dt, alpha, M):
     return h_new, u_new
 
 def crank_nicolson_matrix(nx, g, H, dx, dt, alpha):
+    """
+    Constructs the matrix for the implicit height update in the
+    Crank-Nicolson scheme.
 
+    The matrix is tridiagonal with additional corner entries
+    to account for periodic boundary conditions.
+
+    Returns:
+        M (2darray): Matrix used in the implicit height update.
+    """
+    # gravity-wave courant number
     c = np.sqrt(g*H)*dt/dx
-
+    # this constructs the tridiagonal matrix
     M = (1 + 2*alpha**2*c**2)*np.eye(nx) \
         - alpha**2*c**2*np.eye(nx, k=1) \
         - alpha**2*c**2*np.eye(nx, k=-1)
 
-    # Periodic boundaries
+    # for periodic boundaries
     M[0, -1] = -alpha**2*c**2
     M[-1, 0] = -alpha**2*c**2
 
